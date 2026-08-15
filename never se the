@@ -1,0 +1,151 @@
+-- LocalScript
+-- StarterPlayer > StarterPlayerScripts
+-- by @RWL
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local player = Players.LocalPlayer
+local camera = workspace.CurrentCamera
+
+local AIM_ENABLED = true
+local MENU_OPEN = true
+local MAX_DISTANCE = 300
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "RWL_Menu"
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
+
+local frame = Instance.new("Frame")
+frame.Size = UDim2.fromOffset(280, 210)
+frame.Position = UDim2.new(0, 80, 0.5, -105)
+frame.BackgroundColor3 = Color3.fromRGB(25,25,25)
+frame.Parent = gui
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1,0,0,40)
+title.Text = "RWL AIM"
+title.TextScaled = true
+title.TextColor3 = Color3.new(1,1,1)
+title.BackgroundTransparency = 1
+title.Parent = frame
+
+local aim = Instance.new("TextButton")
+aim.Size = UDim2.new(1,-20,0,40)
+aim.Position = UDim2.fromOffset(10,50)
+aim.TextScaled = true
+aim.TextColor3 = Color3.new(1,1,1)
+aim.Parent = frame
+
+local info = Instance.new("TextLabel")
+info.Size = UDim2.new(1,-20,0,75)
+info.Position = UDim2.fromOffset(10,100)
+info.TextColor3 = Color3.new(1,1,1)
+info.TextScaled = true
+info.BackgroundTransparency = 1
+info.Text = "Target: None\nWeapon: None\nDistance: --"
+info.Parent = frame
+
+local menuButton = Instance.new("TextButton")
+menuButton.Size = UDim2.fromOffset(65,40)
+menuButton.Position = UDim2.fromOffset(10,200)
+menuButton.Text = "MENU"
+menuButton.TextScaled = true
+menuButton.Parent = gui
+
+local function updateAim()
+	aim.Text = "Aim Assist: " .. (AIM_ENABLED and "ON" or "OFF")
+	aim.BackgroundColor3 = AIM_ENABLED
+		and Color3.fromRGB(40,140,70)
+		or Color3.fromRGB(140,45,45)
+end
+
+updateAim()
+
+aim.MouseButton1Click:Connect(function()
+	AIM_ENABLED = not AIM_ENABLED
+	updateAim()
+end)
+
+menuButton.MouseButton1Click:Connect(function()
+	MENU_OPEN = not MENU_OPEN
+	frame.Visible = MENU_OPEN
+end)
+
+UserInputService.InputBegan:Connect(function(input, processed)
+	if processed then return end
+
+	if input.KeyCode == Enum.KeyCode.RightShift then
+		MENU_OPEN = not MENU_OPEN
+		frame.Visible = MENU_OPEN
+	end
+end)
+
+local function getWeapon(target)
+	local character = target.Character
+	if not character then
+		return "None"
+	end
+
+	local tool = character:FindFirstChildOfClass("Tool")
+	return tool and tool.Name or "None"
+end
+
+local function getTarget()
+	local myCharacter = player.Character
+	if not myCharacter then return end
+
+	local myRoot = myCharacter:FindFirstChild("HumanoidRootPart")
+	if not myRoot then return end
+
+	local closest
+	local closestDistance = MAX_DISTANCE
+
+	for _, target in ipairs(Players:GetPlayers()) do
+		if target ~= player and target.Character then
+
+			local root = target.Character:FindFirstChild("HumanoidRootPart")
+			local humanoid = target.Character:FindFirstChildOfClass("Humanoid")
+
+			if root and humanoid and humanoid.Health > 0 then
+				local distance = (myRoot.Position - root.Position).Magnitude
+
+				if distance < closestDistance then
+					closest = target
+					closestDistance = distance
+				end
+			end
+		end
+	end
+
+	return closest, closestDistance
+end
+
+RunService.RenderStepped:Connect(function()
+	local target, distance = getTarget()
+
+	if not target then
+		info.Text = "Target: None\nWeapon: None\nDistance: --"
+		return
+	end
+
+	info.Text = string.format(
+		"Target: %s\nWeapon: %s\nDistance: %.0f studs",
+		target.Name,
+		getWeapon(target),
+		distance
+	)
+
+	if AIM_ENABLED then
+		local head = target.Character and target.Character:FindFirstChild("Head")
+
+		if head then
+			camera.CFrame = CFrame.lookAt(
+				camera.CFrame.Position,
+				head.Position
+			)
+		end
+	end
+end)
